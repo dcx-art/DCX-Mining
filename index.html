@@ -1254,7 +1254,9 @@ if(connectionStatus){
   }
 }
 window.dcxIsAdmin = false;
-function switchLevelPage(page,btn){const holding=document.getElementById('dcxHoldingLevelPage');const buy=document.getElementById('dcxBuyLevelPage');const holdingBtn=document.getElementById('dcxHoldingTabBtn');const buyBtn=document.getElementById('dcxBuyTabBtn');if(!holding||!buy||!holdingBtn||!buyBtn)return;const requestedBuy=page==='buy';if(requestedBuy&&!window.dcxIsAdmin){alert('BUY LEVEL is currently available to the admin account only.');page='holding';}const allowBuy=page==='buy'&&Boolean(window.dcxIsAdmin);const showHolding=!allowBuy;holding.classList.toggle('show',showHolding);holding.hidden=!showHolding;buy.classList.toggle('show',allowBuy);buy.hidden=!allowBuy;holdingBtn.classList.toggle('active',showHolding);buyBtn.classList.toggle('active',allowBuy);holdingBtn.setAttribute('aria-selected',String(showHolding));buyBtn.setAttribute('aria-selected',String(allowBuy));}
+window.dcxWalletVerified = false;
+function dcxUpdateBuyLevelAccess(){const allowed=Boolean(window.dcxIsAdmin||window.dcxWalletVerified);const button=document.getElementById('dcxBuyTabBtn');if(button){button.hidden=!allowed;button.style.display=allowed?'block':'none';}if(!allowed&&document.getElementById('dcxBuyLevelPage')?.classList.contains('show'))switchLevelPage('holding');}
+function switchLevelPage(page,btn){const holding=document.getElementById('dcxHoldingLevelPage');const buy=document.getElementById('dcxBuyLevelPage');const holdingBtn=document.getElementById('dcxHoldingTabBtn');const buyBtn=document.getElementById('dcxBuyTabBtn');if(!holding||!buy||!holdingBtn||!buyBtn)return;const requestedBuy=page==='buy';const allowed=Boolean(window.dcxIsAdmin||window.dcxWalletVerified);if(requestedBuy&&!allowed){alert('BUY LEVEL is available only to the admin and players with a verified wallet.');page='holding';}const allowBuy=page==='buy'&&allowed;const showHolding=!allowBuy;holding.classList.toggle('show',showHolding);holding.hidden=!showHolding;buy.classList.toggle('show',allowBuy);buy.hidden=!allowBuy;holdingBtn.classList.toggle('active',showHolding);buyBtn.classList.toggle('active',allowBuy);holdingBtn.setAttribute('aria-selected',String(showHolding));buyBtn.setAttribute('aria-selected',String(allowBuy));}
 function tab(id,btn){const section=document.getElementById(id);if(!section)return;document.querySelectorAll('.section').forEach(x=>x.classList.remove('show'));section.classList.add('show');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');if(id==='level'){switchLevelPage('holding',document.getElementById('dcxHoldingTabBtn'));const status=document.getElementById('walletVerifyStatus')?.textContent;if(status==='Checking...')return;if(status==='UNAVAILABLE'){loadWalletStatus();return;}loadLevelRules(Boolean(window.dcxWalletAdminExempt));}if(id==='wd'){if(window.dcxIsAdmin)dcxLoadWithdrawals();else dcxLoadMyWithdrawals();}if(id==='admin'){dcxLoadAdminStats();dcxLoadWithdrawals();}if(id==='device-monitoring')dcxLoadDeviceGroups();}
 function copyRef(){navigator.clipboard?.writeText(document.getElementById('refLink').value).then(()=>alert('Link disalin')); }
 function setMaxWithdraw(){document.getElementById("amount").value=Math.floor(Number(balance)||0);document.getElementById("wdmsg").textContent="Maximum available whole-number balance filled."; }
@@ -1912,6 +1914,7 @@ async function loadWalletStatus() {
     document.getElementById('walletHolding').textContent = Number(result.wallet_balance_dcx || 0).toLocaleString('en-US') + ' DCX';
     window.dcxWalletAdminExempt = Boolean(result.admin_exempt);
     window.dcxWalletVerified = Boolean(result.wallet_verified);
+    dcxUpdateBuyLevelAccess();
     if (result.wallet_verified || result.admin_exempt) await loadLevelRules(Boolean(result.admin_exempt));
     document.getElementById('walletCheckedAt').textContent = result.wallet_balance_checked_at ? 'Last checked: ' + new Date(result.wallet_balance_checked_at).toLocaleString() : 'DCX holding has not been checked yet.';
     document.getElementById('walletPaymentPanel').style.display = !result.admin_exempt && result.wallet_address && !result.wallet_verified ? 'block' : 'none';
@@ -2208,8 +2211,7 @@ async function dcxLoadAdminTools() {
     const result = await dcxWithdrawApi('admin_check');
     if (result.is_admin) {
       window.dcxIsAdmin = true;
-      const buyLevelTab = document.getElementById('dcxBuyTabBtn');
-      if (buyLevelTab) { buyLevelTab.hidden = false; buyLevelTab.style.display = 'block'; }
+      dcxUpdateBuyLevelAccess();
       const withdrawTab = document.querySelector('.tabs button[onclick="tab(\'wd\',this)"]');
       if (withdrawTab) withdrawTab.textContent = '↗ Withdrawal Queue';
       const withdrawSection = document.getElementById('wd');
