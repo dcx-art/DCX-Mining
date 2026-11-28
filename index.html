@@ -207,6 +207,12 @@ border:1px solid #fff0bd;
 }
 .section{display:none}
 .section.show{display:block}
+.level-subtabs{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 13px}
+.level-subtabs button{font-size:12px;padding:12px 8px;border-radius:11px;background:linear-gradient(145deg,#102b55,#0a1733);color:#b8cce9;border:1px solid rgba(70,145,226,.65);box-shadow:inset 0 0 14px rgba(32,220,255,.05)}
+.level-subtabs button.active{color:#fff;border-color:#72eaff;background:linear-gradient(110deg,#0878e8,#443ad1);box-shadow:0 0 18px rgba(32,220,255,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+.level-subpage{display:none}
+.level-subpage.show{display:block}
+.level-subpage[hidden]{display:none!important}
 .row{
 display:flex;
 justify-content:space-between;
@@ -914,6 +920,11 @@ function closeLevelInfo(){const modal=document.getElementById('dcxLevelInfoModal
 </section>
 
 <section id="level" class="section">
+  <div class="level-subtabs" role="tablist" aria-label="Mining level options">
+    <button type="button" class="active" id="dcxHoldingTabBtn" role="tab" aria-selected="true" aria-controls="dcxHoldingLevelPage" onclick="switchLevelPage('holding',this)">HOLDING LEVEL</button>
+    <button type="button" id="dcxBuyTabBtn" role="tab" aria-selected="false" aria-controls="dcxBuyLevelPage" onclick="switchLevelPage('buy',this)">BUY LEVEL</button>
+  </div>
+  <div id="dcxHoldingLevelPage" class="level-subpage show" role="tabpanel">
   <div class="card dcx-level-card">
     <button type="button" class="dcx-level-info-btn" aria-label="Level information" onclick="openLevelInfo()" title="Level information">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16M8 7h8M8 11h8"/></svg>
@@ -926,6 +937,20 @@ function closeLevelInfo(){const modal=document.getElementById('dcxLevelInfoModal
     </div>
     <p class="small" id="levelListMessage">Level rewards will appear here after wallet verification.</p>
     <div id="levelRulesList"></div>
+  </div>
+  </div>
+  <div id="dcxBuyLevelPage" class="level-subpage" role="tabpanel" hidden>
+    <div class="card dcx-level-card">
+      <h3>DCX Paid Mining Levels</h3>
+      <p class="small">Upgrade your mining level using TON. This page is being prepared separately from the existing DCX holding-level system.</p>
+      <div class="level current" style="margin-top:14px">
+        <div class="label">PURCHASE METHOD</div>
+        <h3 style="margin:8px 0">TON Payment</h3>
+        <p class="small">Choose a mining level and pay with TON. The purchased level will be recorded after the payment is securely confirmed on the TON blockchain.</p>
+      </div>
+      <div class="notice">Paid level purchases are not available yet. No TON payment will be requested and no mining level will be changed from this page at this stage.</div>
+      <p class="small" style="margin-bottom:0">The level options, pricing, permanent ownership rules, and payment verification will be added after the purchase system has been finalized.</p>
+    </div>
   </div>
 </section>
 
@@ -1228,7 +1253,8 @@ if(connectionStatus){
     btn.disabled=false;
   }
 }
-function tab(id,btn){const section=document.getElementById(id);if(!section)return;document.querySelectorAll('.section').forEach(x=>x.classList.remove('show'));section.classList.add('show');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');if(id==='level'){const status=document.getElementById('walletVerifyStatus')?.textContent;if(status==='Checking...')return;if(status==='UNAVAILABLE'){loadWalletStatus();return;}loadLevelRules(Boolean(window.dcxWalletAdminExempt));}if(id==='wd'){if(window.dcxIsAdmin)dcxLoadWithdrawals();else dcxLoadMyWithdrawals();}if(id==='admin'){dcxLoadAdminStats();dcxLoadWithdrawals();}if(id==='device-monitoring')dcxLoadDeviceGroups();}
+function switchLevelPage(page,btn){const holding=document.getElementById('dcxHoldingLevelPage');const buy=document.getElementById('dcxBuyLevelPage');const holdingBtn=document.getElementById('dcxHoldingTabBtn');const buyBtn=document.getElementById('dcxBuyTabBtn');if(!holding||!buy||!holdingBtn||!buyBtn)return;const showHolding=page==='holding';holding.classList.toggle('show',showHolding);holding.hidden=!showHolding;buy.classList.toggle('show',!showHolding);buy.hidden=showHolding;holdingBtn.classList.toggle('active',showHolding);buyBtn.classList.toggle('active',!showHolding);holdingBtn.setAttribute('aria-selected',String(showHolding));buyBtn.setAttribute('aria-selected',String(!showHolding));}
+function tab(id,btn){const section=document.getElementById(id);if(!section)return;document.querySelectorAll('.section').forEach(x=>x.classList.remove('show'));section.classList.add('show');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');if(id==='level'){switchLevelPage('holding',document.getElementById('dcxHoldingTabBtn'));const status=document.getElementById('walletVerifyStatus')?.textContent;if(status==='Checking...')return;if(status==='UNAVAILABLE'){loadWalletStatus();return;}loadLevelRules(Boolean(window.dcxWalletAdminExempt));}if(id==='wd'){if(window.dcxIsAdmin)dcxLoadWithdrawals();else dcxLoadMyWithdrawals();}if(id==='admin'){dcxLoadAdminStats();dcxLoadWithdrawals();}if(id==='device-monitoring')dcxLoadDeviceGroups();}
 function copyRef(){navigator.clipboard?.writeText(document.getElementById('refLink').value).then(()=>alert('Link disalin')); }
 function setMaxWithdraw(){document.getElementById("amount").value=Math.floor(Number(balance)||0);document.getElementById("wdmsg").textContent="Maximum available whole-number balance filled."; }
 async function withdraw(){
