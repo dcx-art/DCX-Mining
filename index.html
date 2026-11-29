@@ -1350,7 +1350,10 @@ async function dcxBeginBuyLevel(){
   const button=document.getElementById('dcxBuyLevelPayBtn');
   const status=document.getElementById('dcxBuyLevelStatus');
   const level=Number(document.getElementById('dcxBuyLevelSelect')?.value);
-  if(!tonConnectUI?.account?.address){status.textContent='Connect your TON wallet first. Open Wallet and connect the wallet you want to use for payment.';return;}
+  if(!tonConnectUI){status.textContent='TON Connect is still loading. Please wait a moment and try again.';return;}
+  status.textContent='Restoring your previously connected TON wallet...';
+  try{await tonConnectUI.connectionRestored;}catch(restoreError){console.warn('TON Connect session restore did not complete:',restoreError);}
+  if(!tonConnectUI.account?.address){status.textContent='No active TON Connect session was found. Please reconnect the same verified wallet; you will not need to verify it or pay the verification fee again.';return;}
   if(tonConnectUI.account.chain && tonConnectUI.account.chain!=='-239'){status.textContent='Switch your connected wallet to TON Mainnet before purchasing.';return;}
   const price=DCX_BUY_LEVEL_PRICES[level-1];
   if(!Number.isFinite(price)||price<=0){status.textContent='Invalid level price.';return;}
@@ -1846,7 +1849,8 @@ async function initializeTonConnect() {
       throw new Error('TON Connect could not be loaded. Please refresh the app.');
     }
     tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({
-      manifestUrl: TONCONNECT_MANIFEST
+      manifestUrl: TONCONNECT_MANIFEST,
+      restoreConnection: true
     });
     tonConnectUI.uiOptions = {
       actionsConfiguration: { twaReturnUrl: TELEGRAM_RETURN_URL }
