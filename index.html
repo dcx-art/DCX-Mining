@@ -956,6 +956,7 @@ function closeLevelInfo(){const modal=document.getElementById('dcxLevelInfoModal
         </div>
         <div id="dcxBuyWalletAddress" class="small" style="font-family:monospace;overflow-wrap:anywhere;word-break:break-all">Loading saved wallet address...</div>
         <p class="small" id="dcxBuyWalletSession" style="margin-bottom:0">Checking TON Connect session...</p>
+        <button type="button" id="dcxBuyReconnectWalletBtn" class="secondary" style="display:none;margin-top:12px;width:100%" onclick="dcxReconnectVerifiedWallet()">RECONNECT SAVED VERIFIED WALLET</button>
       </div>
       <div class="level" style="margin-top:14px">
         <div class="label">YOUR LEVEL ENTITLEMENTS</div>
@@ -1833,20 +1834,50 @@ async function loadLevelRules(adminExempt = false) {
 }
 
 async function connectWallet() {
+  if (window.dcxWalletVerified) return dcxReconnectVerifiedWallet();
   const message = document.getElementById('walletStatusMessage');
-  if (document.getElementById('walletVerifyStatus')?.textContent === 'VERIFIED') {
-    message.textContent = 'Your wallet is already verified. Connecting another wallet is disabled.';
-    return;
-  }
   if (!tonConnectUI) {
     message.textContent = 'Wallet selector is still loading. Please try again in a moment.';
     return;
   }
   try {
-    message.textContent = 'Choose Tonkeeper or Telegram Wallet to connect.';
+    message.textContent = 'Choose your TON wallet to connect.';
     await tonConnectUI.openModal();
   } catch (error) {
     message.textContent = error?.message || 'Unable to open the TON wallet selector.';
+  }
+}
+
+async function dcxReconnectVerifiedWallet() {
+  const status = document.getElementById('dcxBuyLevelStatus');
+  const walletMessage = document.getElementById('walletStatusMessage');
+  if (!window.dcxWalletVerified || !window.dcxVerifiedWalletAddress) {
+    if (status) status.textContent = 'No saved verified wallet was found for this account.';
+    return;
+  }
+  if (!tonConnectUI) {
+    if (status) status.textContent = 'TON Connect is still loading. Please try again.';
+    return;
+  }
+  const activeAddress = String(tonConnectUI.account?.address || '').trim().toLowerCase();
+  const savedAddress = String(window.dcxVerifiedWalletAddress || '').trim().toLowerCase();
+  if (activeAddress && activeAddress === savedAddress) {
+    if (status) status.textContent = 'Your saved verified wallet is already connected. You can continue with BUY LEVEL.';
+    await loadWalletStatus();
+    return;
+  }
+  if (activeAddress && activeAddress !== savedAddress) {
+    if (status) status.textContent = 'A different wallet session is active. Disconnect it in TON Connect before reconnecting your saved verified wallet.';
+    return;
+  }
+  try {
+    if (status) status.textContent = 'Reconnect the same saved verified wallet. No verification payment is required.';
+    if (walletMessage) walletMessage.textContent = 'Reconnect only the wallet already verified on this DCX account.';
+    await tonConnectUI.openModal();
+  } catch (error) {
+    const message = error?.message || 'Unable to open the TON wallet selector.';
+    if (status) status.textContent = message;
+    if (walletMessage) walletMessage.textContent = message;
   }
 }
 
@@ -1891,7 +1922,12 @@ async function initializeTonConnect() {
           message.textContent = errorMessage;
         }
       } finally {
-        button.disabled = document.getElementById('walletVerifyStatus')?.textContent === 'VERIFIED';
+        const activeAddress = String(tonConnectUI?.account?.address || '').trim().toLowerCase();
+        const verifiedAddress = String(window.dcxVerifiedWalletAddress || '').trim().toLowerCase();
+        button.disabled = Boolean(window.dcxWalletVerified && activeAddress && activeAddress === verifiedAddress);
+        if (window.dcxWalletVerified && (!activeAddress || activeAddress !== verifiedAddress)) {
+          button.textContent = 'RECONNECT VERIFIED WALLET';
+        }
       }
     });
     await tonConnectUI.connectionRestored;
@@ -2080,11 +2116,19 @@ async function loadWalletStatus() {
   try {
     const result = await walletRequest('status');
     button.style.display = result.wallet_verified ? 'block' : 'none';
+    const savedWalletForButton = String(result.wallet_address || '').trim().toLowerCase();
+    const activeWalletForButton = String(tonConnectUI?.account?.address || '').trim().toLowerCase();
+    const savedWalletSessionActive = Boolean(savedWalletForButton && activeWalletForButton === savedWalletForButton);
+    window.dcxVerifiedWalletAddress = result.wallet_address || '';
     const connectButton = document.getElementById('connectWalletBtn');
     if (connectButton) {
-      connectButton.disabled = Boolean(result.wallet_verified);
-      connectButton.textContent = result.wallet_verified ? 'WALLET VERIFIED' : 'CONNECT WALLET';
-      connectButton.title = result.wallet_verified ? 'This wallet is already verified and cannot be changed here.' : '';
+      connectButton.disabled = Boolean(result.wallet_verified && savedWalletSessionActive);
+      connectButton.textContent = result.wallet_verified
+        ? (savedWalletSessionActive ? 'WALLET VERIFIED — CONNECTED' : 'RECONNECT VERIFIED WALLET')
+        : 'CONNECT WALLET';
+      connectButton.title = result.wallet_verified
+        ? (savedWalletSessionActive ? 'Your saved verified wallet is connected.' : 'Reconnect only the same saved verified wallet. Verification will not be repeated.')
+        : '';
     }
     document.getElementById('walletVerifyStatus').textContent = result.admin_exempt ? 'ADMIN — EXEMPT' : (result.wallet_verified ? 'VERIFIED' : (result.wallet_address ? 'CONNECTED — NOT VERIFIED' : 'NOT CONNECTED'));
      document.getElementById('walletVerifyStatus').style.color = result.wallet_verified ? '#43f5a5' : '';
@@ -2094,6 +2138,7 @@ async function loadWalletStatus() {
     document.getElementById('walletHolding').textContent = Number(result.wallet_balance_dcx || 0).toLocaleString('en-US') + ' DCX';
     window.dcxWalletAdminExempt = Boolean(result.admin_exempt);
     window.dcxWalletVerified = Boolean(result.wallet_verified);
+    window.dcxVerifiedWalletAddress = result.wallet_address || '';
     dcxUpdateBuyLevelAccess();
     const buyWalletAddress=document.getElementById('dcxBuyWalletAddress');
     const buyWalletBadge=document.getElementById('dcxBuyWalletBadge');
@@ -2108,9 +2153,11 @@ async function loadWalletStatus() {
     }
     if(buyWalletSession){
       buyWalletSession.textContent=result.wallet_verified
-        ?(buyWalletMatches?'TON Connect session active — ready to authorize payment.':'Verified wallet saved. TON Connect session is not active; reconnect the same wallet only when authorizing a payment.')
+        ?(buyWalletMatches?'TON Connect session active — ready to authorize payment.':'Your verified wallet remains saved. Reconnect this same wallet here if its TON Connect session has expired; verification is not repeated.')
         :(result.admin_exempt?(buyWalletMatches?'Admin wallet session active.':'Admin wallet session is optional until a TON payment is initiated.'):'Verify a TON wallet before purchasing a level.');
     }
+    const buyReconnectButton=document.getElementById('dcxBuyReconnectWalletBtn');
+    if(buyReconnectButton)buyReconnectButton.style.display=(result.wallet_verified&&!buyWalletMatches)?'block':'none';
     document.getElementById('dcxBuyHoldingLevel').textContent='Level '+Number(result.holding_level||1);
     document.getElementById('dcxBuyPurchasedLevel').textContent='Level '+Number(result.purchased_level||1);
     document.getElementById('dcxBuyActiveLevel').textContent='Active Mining Level: Level '+Number(result.level||1)+' (higher of Holding and Purchased).';
