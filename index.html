@@ -949,6 +949,14 @@ function closeLevelInfo(){const modal=document.getElementById('dcxLevelInfoModal
         <p class="small">Choose a mining level and pay with TON. The purchased level will be recorded after the payment is securely confirmed on the TON blockchain.</p>
       </div>
       <div class="notice" id="dcxBuyLevelNotice">BUY LEVEL is active. A level is added permanently only after the TON Mainnet payment is verified on-chain.</div>
+      <div class="level" id="dcxBuyWalletCard" style="margin-top:14px">
+        <div class="row" style="margin:0 0 8px">
+          <div class="label">SAVED VERIFIED WALLET</div>
+          <b id="dcxBuyWalletBadge" style="color:#43f5a5;font-size:11px">CHECKING</b>
+        </div>
+        <div id="dcxBuyWalletAddress" class="small" style="font-family:monospace;overflow-wrap:anywhere;word-break:break-all">Loading saved wallet address...</div>
+        <p class="small" id="dcxBuyWalletSession" style="margin-bottom:0">Checking TON Connect session...</p>
+      </div>
       <div class="level" style="margin-top:14px">
         <div class="label">YOUR LEVEL ENTITLEMENTS</div>
         <div class="stats" style="margin-top:10px">
@@ -1353,7 +1361,7 @@ async function dcxBeginBuyLevel(){
   if(!tonConnectUI){status.textContent='TON Connect is still loading. Please wait a moment and try again.';return;}
   status.textContent='Restoring your previously connected TON wallet...';
   try{await tonConnectUI.connectionRestored;}catch(restoreError){console.warn('TON Connect session restore did not complete:',restoreError);}
-  if(!tonConnectUI.account?.address){status.textContent='No active TON Connect session was found. Please reconnect the same verified wallet; you will not need to verify it or pay the verification fee again.';return;}
+  if(!tonConnectUI.account?.address){status.textContent='Your verified wallet is already saved in DCX. To authorize this TON payment, reconnect that same wallet. You will not need to verify it or pay the 0.07 TON verification fee again.';return;}
   if(tonConnectUI.account.chain && tonConnectUI.account.chain!=='-239'){status.textContent='Switch your connected wallet to TON Mainnet before purchasing.';return;}
   const price=DCX_BUY_LEVEL_PRICES[level-1];
   if(!Number.isFinite(price)||price<=0){status.textContent='Invalid level price.';return;}
@@ -2087,6 +2095,22 @@ async function loadWalletStatus() {
     window.dcxWalletAdminExempt = Boolean(result.admin_exempt);
     window.dcxWalletVerified = Boolean(result.wallet_verified);
     dcxUpdateBuyLevelAccess();
+    const buyWalletAddress=document.getElementById('dcxBuyWalletAddress');
+    const buyWalletBadge=document.getElementById('dcxBuyWalletBadge');
+    const buyWalletSession=document.getElementById('dcxBuyWalletSession');
+    const savedBuyWallet=String(result.wallet_address||'').trim();
+    const activeBuyWallet=String(tonConnectUI?.account?.address||'').trim();
+    const buyWalletMatches=Boolean(savedBuyWallet&&activeBuyWallet&&savedBuyWallet.toLowerCase()===activeBuyWallet.toLowerCase());
+    if(buyWalletAddress)buyWalletAddress.textContent=savedBuyWallet?formatTonFriendlyAddress(savedBuyWallet):(result.admin_exempt?'Admin account — no verified wallet is required.':'No wallet saved yet.');
+    if(buyWalletBadge){
+      buyWalletBadge.textContent=result.wallet_verified?'VERIFIED':(result.admin_exempt?'ADMIN EXEMPT':(savedBuyWallet?'NOT VERIFIED':'NOT CONNECTED'));
+      buyWalletBadge.style.color=(result.wallet_verified||result.admin_exempt)?'#43f5a5':'#ffd45e';
+    }
+    if(buyWalletSession){
+      buyWalletSession.textContent=result.wallet_verified
+        ?(buyWalletMatches?'TON Connect session active — ready to authorize payment.':'Verified wallet saved. TON Connect session is not active; reconnect the same wallet only when authorizing a payment.')
+        :(result.admin_exempt?(buyWalletMatches?'Admin wallet session active.':'Admin wallet session is optional until a TON payment is initiated.'):'Verify a TON wallet before purchasing a level.');
+    }
     document.getElementById('dcxBuyHoldingLevel').textContent='Level '+Number(result.holding_level||1);
     document.getElementById('dcxBuyPurchasedLevel').textContent='Level '+Number(result.purchased_level||1);
     document.getElementById('dcxBuyActiveLevel').textContent='Active Mining Level: Level '+Number(result.level||1)+' (higher of Holding and Purchased).';
