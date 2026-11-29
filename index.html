@@ -948,8 +948,14 @@ function closeLevelInfo(){const modal=document.getElementById('dcxLevelInfoModal
         <h3 style="margin:8px 0">TON Payment</h3>
         <p class="small">Choose a mining level and pay with TON. The purchased level will be recorded after the payment is securely confirmed on the TON blockchain.</p>
       </div>
-      <div class="notice">Paid level purchases are not available yet. No TON payment will be requested and no mining level will be changed from this page at this stage.</div>
-      <p class="small" style="margin-bottom:0">The level options, pricing, permanent ownership rules, and payment verification will be added after the purchase system has been finalized.</p>
+      <div class="notice">PRICE LIST ONLY — purchases are not active. This page will not request TON or change your mining level.</div>
+      <div class="level current" style="margin-top:14px">
+        <div class="label">PRICE CONVERSION</div>
+        <h3 style="margin:8px 0;color:var(--gold2)">1,000 DCX = 1 TON</h3>
+        <p class="small" style="margin-bottom:0">Prices follow the existing Holding Level thresholds, converted at the rate above. Level 1 remains free.</p>
+      </div>
+      <div id="dcxBuyLevelPriceList" aria-live="polite"></div>
+      <p class="small" style="margin:12px 0 0">This is an information list only. TON payment, blockchain confirmation, and automatic activation have not been enabled.</p>
     </div>
   </div>
 </section>
@@ -1255,8 +1261,47 @@ if(connectionStatus){
 }
 window.dcxIsAdmin = false;
 window.dcxWalletVerified = false;
+const DCX_BUY_LEVEL_PRICES = [
+0,0.5,0.7,0.9,1.1,1.3,1.4,1.6,1.8,2,
+2.3,2.6,2.9,3.2,3.5,3.8,4.1,4.4,4.7,5,
+5.7,6.4,7.1,7.8,8.5,9.2,9.9,10.6,11.3,12,
+15.2,18.3,21.5,24.6,27.8,30.9,34.1,37.2,40.4,43.5,
+46.7,49.8,53,56.1,59.3,62.4,65.6,68.7,71.9,75,
+86.6,98.2,109.8,121.4,133,144.6,156.2,167.8,179.4,191,
+202.6,214.2,225.8,237.4,249,260.6,272.2,283.8,295.4,307,
+318.6,330.2,341.8,353.4,365,390.4,415.8,441.2,466.6,492,
+517.4,542.8,568.2,593.6,619,644.4,669.8,695.2,720.6,746,
+771.4,796.8,822.2,847.6,873,898.4,923.8,949.2,974.6,1000
+];
+function dcxRenderBuyLevelPrices(){
+  const container=document.getElementById('dcxBuyLevelPriceList');
+  if(!container||container.dataset.rendered==='true')return;
+  container.dataset.rendered='true';
+  for(let start=0;start<DCX_BUY_LEVEL_PRICES.length;start+=10){
+    const details=document.createElement('details');
+    details.className='dcx-buy-price-group';
+    details.open=start===0;
+    details.style.cssText='margin:10px 0;border:1px solid rgba(67,255,155,.42);border-radius:12px;background:rgba(5,18,39,.72);overflow:hidden';
+    const summary=document.createElement('summary');
+    summary.textContent='LEVEL '+(start+1)+'–'+Math.min(start+10,100);
+    summary.style.cssText='padding:13px 14px;cursor:pointer;font-weight:800;color:#bdeeff;letter-spacing:.5px';
+    details.append(summary);
+    for(let i=start;i<Math.min(start+10,DCX_BUY_LEVEL_PRICES.length);i++){
+      const row=document.createElement('div');
+      row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid rgba(67,255,155,.12);font-size:13px';
+      const level=document.createElement('span');
+      level.textContent='Mining Level '+(i+1);
+      const price=document.createElement('b');
+      price.style.cssText='color:#ffe6a8;white-space:nowrap';
+      price.textContent=i===0?'FREE':DCX_BUY_LEVEL_PRICES[i].toLocaleString('en-US',{maximumFractionDigits:1})+' TON';
+      row.append(level,price);
+      details.append(row);
+    }
+    container.append(details);
+  }
+}
 function dcxUpdateBuyLevelAccess(){const allowed=Boolean(window.dcxIsAdmin||window.dcxWalletVerified);const button=document.getElementById('dcxBuyTabBtn');if(button){button.hidden=!allowed;button.style.display=allowed?'block':'none';}if(!allowed&&document.getElementById('dcxBuyLevelPage')?.classList.contains('show'))switchLevelPage('holding');}
-function switchLevelPage(page,btn){const holding=document.getElementById('dcxHoldingLevelPage');const buy=document.getElementById('dcxBuyLevelPage');const holdingBtn=document.getElementById('dcxHoldingTabBtn');const buyBtn=document.getElementById('dcxBuyTabBtn');if(!holding||!buy||!holdingBtn||!buyBtn)return;const requestedBuy=page==='buy';const allowed=Boolean(window.dcxIsAdmin||window.dcxWalletVerified);if(requestedBuy&&!allowed){alert('BUY LEVEL is available only to the admin and players with a verified wallet.');page='holding';}const allowBuy=page==='buy'&&allowed;const showHolding=!allowBuy;holding.classList.toggle('show',showHolding);holding.hidden=!showHolding;buy.classList.toggle('show',allowBuy);buy.hidden=!allowBuy;holdingBtn.classList.toggle('active',showHolding);buyBtn.classList.toggle('active',allowBuy);holdingBtn.setAttribute('aria-selected',String(showHolding));buyBtn.setAttribute('aria-selected',String(allowBuy));}
+function switchLevelPage(page,btn){const holding=document.getElementById('dcxHoldingLevelPage');const buy=document.getElementById('dcxBuyLevelPage');const holdingBtn=document.getElementById('dcxHoldingTabBtn');const buyBtn=document.getElementById('dcxBuyTabBtn');if(!holding||!buy||!holdingBtn||!buyBtn)return;const requestedBuy=page==='buy';const allowed=Boolean(window.dcxIsAdmin||window.dcxWalletVerified);if(requestedBuy&&!allowed){alert('BUY LEVEL is available only to the admin and players with a verified wallet.');page='holding';}const allowBuy=page==='buy'&&allowed;if(allowBuy)dcxRenderBuyLevelPrices();const showHolding=!allowBuy;holding.classList.toggle('show',showHolding);holding.hidden=!showHolding;buy.classList.toggle('show',allowBuy);buy.hidden=!allowBuy;holdingBtn.classList.toggle('active',showHolding);buyBtn.classList.toggle('active',allowBuy);holdingBtn.setAttribute('aria-selected',String(showHolding));buyBtn.setAttribute('aria-selected',String(allowBuy));}
 function tab(id,btn){const section=document.getElementById(id);if(!section)return;document.querySelectorAll('.section').forEach(x=>x.classList.remove('show'));section.classList.add('show');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');if(id==='level'){switchLevelPage('holding',document.getElementById('dcxHoldingTabBtn'));const status=document.getElementById('walletVerifyStatus')?.textContent;if(status==='Checking...')return;if(status==='UNAVAILABLE'){loadWalletStatus();return;}loadLevelRules(Boolean(window.dcxWalletAdminExempt));}if(id==='wd'){if(window.dcxIsAdmin)dcxLoadWithdrawals();else dcxLoadMyWithdrawals();}if(id==='admin'){dcxLoadAdminStats();dcxLoadWithdrawals();}if(id==='device-monitoring')dcxLoadDeviceGroups();}
 function copyRef(){navigator.clipboard?.writeText(document.getElementById('refLink').value).then(()=>alert('Link disalin')); }
 function setMaxWithdraw(){document.getElementById("amount").value=Math.floor(Number(balance)||0);document.getElementById("wdmsg").textContent="Maximum available whole-number balance filled."; }
