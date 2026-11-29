@@ -1778,6 +1778,7 @@ async function walletRequest(action, extra = {}) {
   });
   const result = await response.json();
   if (response.status === 202 && result.pending) return result;
+  if (response.status === 410 && result.expired) return result;
   if (!response.ok || !result.success) throw new Error(result.error || result.message || 'Wallet API request failed.');
   return result;
 }
